@@ -233,6 +233,7 @@
     const entetes = { 'Content-Type': 'application/json' };
     const brouillon = keepalive => fetch(`${base}/brouillon`, { method: 'POST', credentials: 'same-origin', headers: entetes, body: corps(), keepalive })
       .then(r => { if (r.status === 409 && !estTermine()) finir(t('La session de ce devoir est terminée sur le serveur.', 'The session for this assignment has ended on the server.')); }).catch(() => {});
+    brouillon(false); // premier envoi dès l'affichage : le serveur sait que le devoir a été vu (avant cela, une actualisation le rouvre)
     setInterval(() => { if (!estTermine()) brouillon(false); }, 8000);
     addEventListener('beforeunload', e => { if (!estTermine()) { e.preventDefault(); e.returnValue = ''; } });
     // Quitter la page = remise des dernières réponses (la requête part même pendant la fermeture de la page).

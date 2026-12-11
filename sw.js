@@ -115,5 +115,12 @@ self.addEventListener('fetch', e => {
     e.respondWith(fetch(req).then(put).catch(() => caches.match(req).then(r => r || caches.match('./index.html'))));
     return;
   }
+  // Scripts, styles et données du site : réseau d'abord (revalidation, donc peu de données), cache hors connexion. Avec « cache d'abord »,
+  // la page neuve tournait avec l'ancien code juste après une mise à jour et il fallait l'actualiser, ce qui remet un devoir surveillé.
+  if (url.origin === location.origin && /\.(js|css|json)$/.test(url.pathname)) {
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then(r => (r.ok ? put(r) : caches.match(req).then(h => h || r)))
+      .catch(() => caches.match(req).then(h => h || Response.error())));
+    return;
+  }
   e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(put)));
 });
