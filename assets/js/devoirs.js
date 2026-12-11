@@ -151,8 +151,8 @@
   const estRadio = els => els && els.length !== undefined && els[0] && els[0].type === 'radio';
 
   /* ---------- simulateurs intégrés : les labos du Carnet, copiés tels quels depuis la page du chapitre (une seule instance par labo) ---------- */
-  const LABO_CH = { young: 1, mz: 1, phasors: 1, qubit: 1, deco: 1, sg: 2, op: 2, rb: 2, postulats: 3, larmor: 3, rabi: 3, ramsey: 3 };
-  const PAGES = { 1: ['/chapitres/1-etats-quantiques.html', '/en/chapters/1-quantum-states.html'], 2: ['/chapitres/2-mesure-operateurs.html', '/en/chapters/2-measurement-operators.html'], 3: ['/chapitres/3-dynamique.html', '/en/chapters/3-quantum-dynamics.html'] };
+  const LABO_CH = { young: 1, mz: 1, phasors: 1, qubit: 1, deco: 1, sg: 2, op: 2, rb: 2, postulats: 3, larmor: 3, rabi: 3, ramsey: 3, twoq: 4, chsh: 4, werner: 4, bb84: 4 };
+  const PAGES = { 1: ['/chapitres/1-etats-quantiques.html', '/en/chapters/1-quantum-states.html'], 2: ['/chapitres/2-mesure-operateurs.html', '/en/chapters/2-measurement-operators.html'], 3: ['/chapitres/3-dynamique.html', '/en/chapters/3-quantum-dynamics.html'], 4: ['/chapitres/4-intrication.html', '/en/chapters/4-entanglement.html'] };
   /* Un seul exemplaire de chaque labo (les labos repèrent leurs éléments par identifiant). Il s'affiche sous la première question qui l'utilise ;
      le bouton « Utiliser le simulateur ici » des autres questions le déplace sous elles, avec ses réglages. */
   async function monterLabos(d) {
@@ -233,6 +233,7 @@
     const entetes = { 'Content-Type': 'application/json' };
     const brouillon = keepalive => fetch(`${base}/brouillon`, { method: 'POST', credentials: 'same-origin', headers: entetes, body: corps(), keepalive })
       .then(r => { if (r.status === 409 && !estTermine()) finir(t('La session de ce devoir est terminée sur le serveur.', 'The session for this assignment has ended on the server.')); }).catch(() => {});
+    brouillon(false); // premier envoi dès l'affichage : le serveur sait que le devoir a été vu (avant cela, une actualisation le rouvre)
     setInterval(() => { if (!estTermine()) brouillon(false); }, 8000);
     addEventListener('beforeunload', e => { if (!estTermine()) { e.preventDefault(); e.returnValue = ''; } });
     // Quitter la page = remise des dernières réponses (la requête part même pendant la fermeture de la page).

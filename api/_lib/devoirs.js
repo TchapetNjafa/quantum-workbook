@@ -78,7 +78,7 @@ export async function liste({ session }) {
   const now = maintenant();
   if (session.role !== 'prof') await finaliserPour(session.email);
   const lignes = await q(
-    `SELECT d.id, d.titre, d.ouvre, d.ferme, d.resultat_visible, d.copie, d.sujet, d.surveille, d.duree_min, b.debut, r.recu, r.retard, r.note, r.total, r.manuel, r.note_manuelle, r.total_manuel, r.notes_questions,
+    `SELECT d.id, d.titre, d.ouvre, d.ferme, d.resultat_visible, d.copie, d.sujet, d.surveille, d.duree_min, b.debut, (b.brouillon IS NOT NULL OR b.quitte IS NOT NULL) AS affiche, r.recu, r.retard, r.note, r.total, r.manuel, r.note_manuelle, r.total_manuel, r.notes_questions,
             (SELECT COALESCE(jsonb_agg(jsonb_build_object('id', x->>'id', 'type', x->>'type', 'points', x->'points')), '[]'::jsonb)
                FROM jsonb_array_elements(d.questions) x WHERE x->>'type' = 'interpretation') AS questions
        FROM devoirs d LEFT JOIN remises r ON r.devoir_id = d.id AND r.email = $1
@@ -87,7 +87,7 @@ export async function liste({ session }) {
   const devoirs = lignes.map(d => ({
     id: d.id, titre: d.titre, ouvre: iso(d.ouvre), ferme: iso(d.ferme), limite: iso(limite(d)),
     lecture_seule: session.role === 'prof',
-    surveille: !!d.surveille, duree_min: d.duree_min || null, ouvert_le: d.surveille ? iso(d.debut) : null, // un devoir surveillé déjà ouvert ne se rouvre pas
+    surveille: !!d.surveille, duree_min: d.duree_min || null, ouvert_le: d.surveille && d.affiche ? iso(d.debut) : null, // un devoir surveillé déjà AFFICHÉ ne se rouvre pas
     copie: !!d.copie, sujet: !!d.sujet, etat: etat(d, now), rendu: !!d.recu, recu: iso(d.recu), retard: !!d.retard,
     // La note n'est montrée qu'après la fin du délai de remise : sinon, des remises répétées permettraient de deviner les réponses.
     ...(d.resultat_visible && d.recu && now > limite(d) ? {
@@ -122,13 +122,20 @@ export async function ouvrir({ session, params }) {
   if (d.surveille) {
     if (e !== 'ouvert') return [403, { error: 'ce devoir ne s’ouvre que pendant sa fenêtre (entre l’ouverture et la fermeture) : il est fermé', ferme: iso(d.ferme) }];
     // Une seule ouverture par étudiant : l'insertion est atomique, la seconde tentative (autre appareil, rechargement) ne renvoie aucune ligne.
+    let debut = now;
     const neuf = await q('INSERT INTO debuts (devoir_id, email, debut, battement) VALUES ($1, $2, $3, $3) ON CONFLICT DO NOTHING RETURNING devoir_id', [d.id, session.email, now.toISOString()]);
     if (!neuf.length) {
-      await finaliser(d, session.email);
-      return [403, { error: 'ce devoir a déjà été ouvert avec votre compte : il est considéré comme remis et ne peut plus être rouvert', deja_ouvert: true }];
+      // Exception : le devoir n'a jamais été affiché (aucun brouillon reçu, page jamais quittée), par exemple page actualisée ou réseau coupé
+      // pendant le chargement. On le redonne ; le temps court toujours depuis la PREMIÈRE ouverture.
+      const [b] = await q('SELECT debut FROM debuts WHERE devoir_id = $1 AND email = $2 AND brouillon IS NULL AND quitte IS NULL', [d.id, session.email]);
+      if (!b || now > finEtudiant(d, b.debut)) {
+        await finaliser(d, session.email);
+        return [403, { error: 'ce devoir a déjà été ouvert avec votre compte : il est considéré comme remis et ne peut plus être rouvert', deja_ouvert: true }];
+      }
+      debut = b.debut;
     }
     // `ferme` = fin du temps de CET étudiant (durée à partir de son ouverture, plafonnée par la fermeture) : le compte à rebours de la page s'y appuie.
-    return [200, { id: d.id, titre: d.titre, ferme: iso(finEtudiant(d, now)), limite: iso(limite(d)), duree_min: d.duree_min || null, etat: e, maintenant: now.toISOString(), copie: !!d.copie, sujet: !!d.sujet,
+    return [200, { id: d.id, titre: d.titre, ferme: iso(finEtudiant(d, debut)), limite: iso(limite(d)), duree_min: d.duree_min || null, etat: e, maintenant: now.toISOString(), copie: !!d.copie, sujet: !!d.sujet,
       surveille: true, questions: sansReponses(d.questions, graine(d, session.email)), rendu: false, reponses: {}, recu: null }];
   }
   // l'ouverture est horodatée par le serveur (première fois seulement)

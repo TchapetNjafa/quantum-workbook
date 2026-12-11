@@ -4,7 +4,7 @@
    (outils/generer_versions.mjs). La nouvelle version RECOPIE localement les fichiers dont l'empreinte n'a pas changé et ne
    télécharge que les fichiers nouveaux ou modifiés. Sans `versions.json` (GitHub Pages) : le noyau est retéléchargé, comme avant. */
 const PREFIX = 'carnet-';
-const VERSION = 'carnet-2026-11-28-devoir-duree'; // remplacé à la construction Vercel par « carnet-<empreinte du contenu> »
+const VERSION = 'carnet-2026-12-11-devoir-ch4'; // remplacé à la construction Vercel par « carnet-<empreinte du contenu> »
 const CORE = [
   './', './index.html', './en/index.html', './manifest.json', './manifest.en.json',
   './assets/css/carnet.css', './assets/js/carnet.js', './assets/js/mathjax-config.js',
@@ -113,6 +113,13 @@ self.addEventListener('fetch', e => {
 
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).then(put).catch(() => caches.match(req).then(r => r || caches.match('./index.html'))));
+    return;
+  }
+  // Scripts, styles et données du site : réseau d'abord (revalidation, donc peu de données), cache hors connexion. Avec « cache d'abord »,
+  // la page neuve tournait avec l'ancien code juste après une mise à jour et il fallait l'actualiser, ce qui remet un devoir surveillé.
+  if (url.origin === location.origin && /\.(js|css|json)$/.test(url.pathname)) {
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then(r => (r.ok ? put(r) : caches.match(req).then(h => h || r)))
+      .catch(() => caches.match(req).then(h => h || Response.error())));
     return;
   }
   e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(put)));
