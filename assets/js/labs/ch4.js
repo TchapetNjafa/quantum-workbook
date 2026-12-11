@@ -407,4 +407,6 @@
 
   const labs = { twoq: twoQubits, chsh, werner, bb84 };
   document.querySelectorAll('[data-lab]').forEach(el => { const fn = labs[el.dataset.lab]; if (fn) fn(el); });
+  // les pages qui injectent un labo après coup (devoirs) l'initialisent avec Lab.mounters[nom](figure)
+  window.Lab.mounters = Object.assign(window.Lab.mounters || {}, labs);
 })();
