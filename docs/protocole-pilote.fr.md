@@ -18,6 +18,8 @@ mélange, intrication contre corrélation, décohérence, statut des analogies).
    python3 outils/analyser_diagnostic.py --test      # auto-contrôle de l'outil
    ```
 
+   L'export CSV d'un formulaire est aussi accepté à la place de `resultats.txt`.
+
    Le rapport donne l'effectif apparié, les moyennes, le gain normalisé de Hake, la différence moyenne avec son intervalle de
    confiance (bootstrap), le détail par thème et par question, et le verdict.
 

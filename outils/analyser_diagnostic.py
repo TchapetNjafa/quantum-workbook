@@ -5,7 +5,8 @@ Entrée : un fichier texte où chaque étudiant a collé le bloc exporté par la
     PHY321-DIAG v1
     pre=1101110111
     post=1111111111
-(1 = bonne réponse ; une valeur par question ; blocs séparés par une ligne vide ou la ligne PHY321-DIAG).
+(1 = bonne réponse ; une valeur par question ; blocs séparés par la ligne PHY321-DIAG).
+L'export CSV d'un formulaire dont une colonne contient ces blocs est aussi accepté.
 Sortie : rapport Markdown (effectif apparié, moyennes, gain normalisé de Hake, taille d'effet, intervalle de confiance
 par bootstrap, détail par question et par thème) et verdict sur les critères d'acceptation.
 
@@ -28,7 +29,7 @@ def parse(text):
             continue
         rec = {'pre': None, 'post': None}
         for k in ('pre', 'post'):
-            m = re.search(rf'^\s*{k}=([01]+)\s*$', blk, re.M)
+            m = re.search(rf'\b{k}=([01]+)\b', blk)   # sans ancre de ligne : accepte aussi un export CSV de formulaire
             if m:
                 if len(m.group(1)) != NQ:
                     raise ValueError(f'{k}= doit contenir {NQ} chiffres : {m.group(1)!r}')
@@ -109,6 +110,9 @@ def self_test():
     r3 = analyse(parse('PHY321-DIAG' + 'PHY321-DIAG'.join(txt.split('PHY321-DIAG')[1:6]))); assert r3['n'] == 5 and not r3['criteria']['n']
     # gain de Hake connu : 50 % -> 75 %  =>  0,5
     assert abs(hake(50, 75) - 0.5) < 1e-12 and hake(100, 100) is None
+    # export CSV d'un formulaire : cellules entre guillemets, retours à la ligne aplatis, ligne sans diagnostic
+    csv = 'Horodateur,F2,G2\n1,"Avant : 5/10\n\nPHY321-DIAG v1\npre=1111100000\npost=1111111100",Oui\n2,,Non\n3,PHY321-DIAG v1 post=1010101010,Oui\n'
+    r4 = parse(csv); assert [(sum(r['pre'] or []), sum(r['post'])) for r in r4] == [(5, 8), (0, 5)], r4
     # entrée invalide
     try: parse('PHY321-DIAG v1\npre=101\n'); raise SystemExit('une longueur invalide doit être refusée')
     except ValueError: pass
