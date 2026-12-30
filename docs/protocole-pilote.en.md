@@ -18,6 +18,8 @@ correlation, decoherence, the status of analogies).
    python3 outils/analyser_diagnostic.py --test      # self-check of the tool
    ```
 
+   The CSV export of a form is also accepted in place of the text file.
+
    The report gives the paired sample size, the means, Hake's normalised gain, the mean difference with its bootstrap
    confidence interval, the breakdown by theme and by question, and the verdict.
 
